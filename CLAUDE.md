@@ -65,12 +65,22 @@ the third state is how it came to cost a 37 MB download for nothing.
   Pages and `netlify.toml` configures Netlify. The application is fully
   client-side, so the Pages copy works; only `/api/compile` would be missing
   there, and nothing calls it.
-- **Phone and email are masked** in both render paths, by `maskPhone` (last four
-  digits) and `maskEmail` (first letter plus domain). Verified 2026-09-22: both
-  are applied in the preview and in the print window, so the README's privacy
-  claim holds. The CSV itself is never uploaded anywhere, which is what makes the
-  browser-side design defensible for candidate data. If you add a field to the
-  rendered output, check whether it needs a mask before it needs escaping.
+- **Masking happens once, in `readRecords()`**, for every column, so neither the
+  preview nor the print window ever holds an unmasked number or address. Until
+  24 December 2026 it was done in both render paths and only for the phone and
+  email columns, so an unquoted comma shifted a row and printed an address in
+  full under another heading. A row whose length differs from the heading row is
+  now left out and named. Do not go back to guessing where its values belong.
+- **The code between `core:start` and `core:end`** in `index.html` is run under
+  node by `scripts/check.mjs`. Keep it free of the DOM.
+- **No lookbehind in a regular expression.** Safari before 16.4 cannot parse one,
+  and the whole script then does nothing.
+- **A blank criminal record prints as "Not stated".** It used to print "No
+  records", which is a claim the file did not make.
+- **Sample rows are invented**, with phone numbers that begin with 0 and
+  example.com addresses. `candidate_template.csv` is `templateCSV` from the page,
+  byte for byte. `sample_output.pdf` is printed from `sample_candidate_data.csv`;
+  print it again when the layout or the sample changes.
 
 ## CI
 

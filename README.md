@@ -3,8 +3,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-green.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-**CSV → PDF candidate dossier generator** with professional formatting.  
-Privacy-first: **phone numbers and emails are always masked**. Pure client-side solution - no server required.
+Turns a CSV of candidate records into printable dossiers, in the browser.
+Phone numbers and email addresses are masked as the file is read, and no server is involved.
 
 ---
 
@@ -24,19 +24,17 @@ LaTeX path exists in the repository but is not wired up; see below.
 
 Visit: [https://varnasr.github.io/CandidateDossier/](https://varnasr.github.io/CandidateDossier/)
 
-(This link was a `yourusername` placeholder until 2026-09-22.)
-
 ---
 
 ## How to Use
 
-1. **Download the CSV template** from the application
-2. **Fill in candidate data** with all required fields
-3. **Upload your CSV file** to the web interface
-4. **Click "Generate PDF"** to open print dialog
-5. **Save as PDF** from your browser's print dialog
+1. Download the CSV template from the page. It has the heading row and one invented example to delete.
+2. Fill in one row per candidate, and save the file as CSV UTF-8.
+3. Upload the file. The page names any row it left out and any value to check.
+4. Read the preview, then choose "Generate PDF".
+5. Save as PDF from the browser's print dialogue.
 
-No installation, no server, no dependencies - everything runs in your browser.
+Everything runs in the browser, so there is nothing to install.
 
 ---
 
@@ -45,23 +43,20 @@ No installation, no server, no dependencies - everything runs in your browser.
 ```
 .
 ├── index.html                  # the entire application (HTML/CSS/JS)
-├── candidate_template.csv      # empty template with the required headers
-├── sample_candidate_data.csv   # five filled example rows
+├── candidate_template.csv      # heading row and one invented example
+├── sample_candidate_data.csv   # five invented example rows
 ├── scripts/
 │   ├── check.mjs               # static checks, run by CI
 │   └── fetch-tectonic.sh       # Netlify build command; opt-in, see below
 ├── netlify/functions/
 │   └── compile.cjs             # server-side LaTeX compile, currently uncalled
+├── sample_output.pdf          # what the sample file prints
 ├── main_template.tex           # LaTeX templates for the uncalled path
 ├── candidate_blocks.tex
 ├── overleaf_sample_project.zip
 ├── netlify.toml                # routes /api/compile to the function
 └── .github/workflows/          # ci.yml (checks) and static.yml (Pages deploy)
 ```
-
-An earlier version of this section described a `samples/` directory holding
-`sample_data.csv`. Neither has ever existed; the CSVs are at the root under the
-names above.
 
 ---
 
@@ -78,102 +73,69 @@ preference,name,category,caste,age,gender,occupation,education,year_joined,phone
 | Field | Description | Example |
 |-------|-------------|---------|
 | preference | Priority order (1,2,3...) | 1 |
-| name | Full candidate name | "Rajender Kumar Chaudhary" |
-| category | Reservation category | OBC |
-| caste | Caste/Community | Jat |
-| age | Age in years | 54 |
-| gender | Gender | Male |
-| occupation | Current occupation | "Advocate/Farmer" |
-| education | Educational qualifications | "BA, LLB, LLM (Pursuing)" |
-| year_joined | Year joined party | 1985 |
-| phone | Mobile number (will be masked) | 9012239999 |
-| email | Email address (will be masked) | rajender@example.com |
-| criminal_record | Any criminal cases | "No adverse records" |
-| rationale | Reason for candidacy | "Belief in party ideology..." |
-| strengths | Key strengths | "Strong administrative connections..." |
-| weaknesses | Areas for improvement | "Limited digital experience" |
-| proposers | Supporting leaders | "Ram Singh (Ex HM); Furkan Ahmed (MLA)" |
-| positions_held | Party/organizational positions | "Ward President (2010-2015)" |
-| elections_contested | Electoral history | "Assembly 2022 (Runner-up)" |
+| name | Full candidate name | "Asha Udaharan" |
+| category | Reservation category | General |
+| caste | Caste/Community | "Example community" |
+| age | Age in years | 45 |
+| gender | Gender | Female |
+| occupation | Current occupation | "School teacher" |
+| education | Educational qualifications | "MA, BEd" |
+| year_joined | Year joined party | 2008 |
+| phone | Mobile number (will be masked) | 0000000001 |
+| email | Email address (will be masked) | asha@example.com |
+| criminal_record | Any criminal cases | "No cases declared" |
+| rationale | Reason for candidacy | "Wants better primary schools in the ward" |
+| strengths | Key strengths | "Known to parents in four wards" |
+| weaknesses | Areas for improvement | "Has not contested before" |
+| proposers | Supporting leaders | "Example block committee" |
+| positions_held | Party/organizational positions | "Ward secretary (2015 to 2020)" |
+| elections_contested | Electoral history | "None" |
+
+A value that contains a comma needs quotation marks around it. A row with a
+value too many or too few is left out of the preview and the PDF, and the page
+names it.
 
 ---
 
-## Privacy and Compliance
+## Privacy
 
-* **Phone masking:** Automatically shows only last 4 digits (******2345)
-* **Email masking:** Shows only first letter and domain (r***@example.com)  
-* **No data storage:** All processing happens client-side
-* **No data transmission:** Your CSV never leaves your browser
-* **Compliance:** Follows Indian IT Act (2000, amended) and data minimization principles
-* **Non-partisan:** For neutral administrative documentation only
+* The phone column shows the last four digits only (`******0001`). A number with fewer than eight digits is hidden completely.
+* The email column shows the first letter and the domain (`a***@example.com`).
+* Indian mobile numbers and email addresses typed into any other column are masked in the same way.
+* The file is read in the browser and is not sent anywhere or kept. Closing the page clears it.
+* Caste, criminal record and the other columns are printed as written, so treat the PDF as confidential. Whoever prepares the list is responsible for the law that applies to it.
 
 ---
 
 ## Deployment Options
 
 ### Option 1: GitHub Pages (Recommended)
-1. Fork or upload this repository to your GitHub account
-2. Go to **Settings → Pages**
-3. Set **Source** to "Deploy from a branch"
-4. Select **main** branch and **/ (root)** folder
-5. Click **Save**
-6. Your site will be live at `https://<your-account>.github.io/CandidateDossier/`
+1. Fork the repository.
+2. Go to Settings, then Pages, and set Source to "GitHub Actions". `.github/workflows/static.yml` publishes the site on every push to `main`.
+3. The site is at `https://<your-account>.github.io/CandidateDossier/`.
 
 ### Option 2: Any Static Host
-Simply upload `index.html` to any web server. The application is completely self-contained.
+Copy `index.html` and `assets/` to any web server.
 
 ### Option 3: Local Use
-Open `index.html` directly in your browser. Note: Some browsers may restrict file uploads when opened locally.
-
----
-
-## Design System
-
-Professional colour palette optimized for readability:
-
-* **Primary Blue:** #1e3a8a (Headers, buttons)
-* **Gold Accent:** #fbbf24 (Badges, section dividers)
-* **Navy Text:** #0f172a (Body text)
-* **Grey:** #64748b (Secondary text)
-
-Typography follows LaTeX conventions:
-* Headers: Arial/Sans-serif
-* Body text: Times New Roman/Serif
-* Optimal print margins and spacing
-
----
-
-## Features
-
-* **Print-ready output** through the browser's print dialogue, with print-specific CSS
-* **One-page-per-candidate** format for easy filing
-* **Automatic data masking** for privacy protection
-* **Dark mode support** for comfortable viewing
-* **CSV validation** with clear error messages
-* **Preview mode** before generating PDF
-* **No dependencies** - pure HTML/CSS/JavaScript
-* **Offline capable** - works without internet once loaded
+Open `index.html` in a browser. It needs no internet connection.
 
 ---
 
 ## Browser Compatibility
 
-Works on all modern browsers:
-* Chrome/Edge 90+
-* Firefox 88+
-* Safari 14+
-* Opera 76+
-
-For best PDF output, use Chrome or Edge.
+Use a current version of Chrome, Edge, Firefox or Safari. The PDF was tested in
+Chromium.
 
 ---
 
 ## Technical Notes
 
-* **CSV Parsing:** Handles quoted fields, commas within quotes, and various line endings
-* **PDF Generation:** Uses browser print functionality with CSS print media queries
-* **Masking:** Applied at render time, original data never displayed
-* **Character Encoding:** Full UTF-8 support for Hindi/regional text
+* The reader handles quoted fields, commas and line breaks inside quotation marks, and Windows line endings.
+* Records are masked once, in `readRecords()`, before either the preview or the print window sees them.
+* Candidates appear in order of preference in both places. A row without a number goes last.
+* A blank criminal record prints as "Not stated".
+* A dossier longer than one page continues on the next.
 
 ---
 
@@ -183,18 +145,12 @@ For best PDF output, use Chrome or Edge.
 node scripts/check.mjs
 ```
 
-No dependencies, no network, no browser. It checks the page basics (lang,
-viewport, title, no inline handlers), that the required column list in
-`index.html` matches both shipped CSVs, that no CSV field reaches generated
-markup unescaped, that the `netlify.toml` redirect points at a function that
-exists, and that `compile.cjs` parses. CI runs it on every push and pull
-request; before 2026-09-22 there was no CI beyond the Pages deploy.
-
-Three escaping defects were fixed at the same time. `r.preference` in both the
-preview and the print window, and the combined category/caste string, went into
-generated HTML unescaped, so a candidate list received from someone else could
-inject markup into the printed dossier. The guard was fault-injected to confirm
-it catches the real case.
+It needs no dependencies, network or browser, and CI runs it on every push and
+pull request. It checks the page basics, that the shipped CSV files match the
+column list, and that no field reaches the page unescaped. It also runs the CSV
+reader from `index.html` on files with faults in them: extra and missing values,
+an unclosed quotation mark, phone numbers and email addresses in every column,
+and a blank criminal record.
 
 ## The server-side compile path is not wired up
 
@@ -222,8 +178,6 @@ user a successful-looking download of a blank dossier.
 * **Code:** MIT License
 * **Documentation:** CC BY-NC-SA 4.0
 * **No warranties:** Provided "AS IS" without guarantees of suitability
-* **Compliance:** Intended for lawful use under Indian IT Act, 2000
-* **Non-partisan:** For standardized administrative documentation only
 
 ---
 
@@ -232,32 +186,13 @@ user a successful-looking download of a blank dossier.
 | Issue | Solution |
 |-------|----------|
 | File upload doesn't work | Check file is .csv format, not .xlsx or .pdf |
-| Missing columns error | Ensure all 18 required headers are present |
-| PDF looks different than preview | Use Chrome/Edge for best print output |
-| Phone numbers not masked | This is automatic and cannot be disabled |
-| Special characters display incorrectly | Save CSV as UTF-8 encoding |
+| Missing columns error | Add the columns the message names |
+| A row was left out | Put quotation marks around any value that contains a comma |
+| The PDF window does not open | Allow pop-ups for the page and try again |
+| Letters cannot be read | Save the file again as CSV UTF-8 |
 
 ---
 
-## Attribution
+## Version history
 
-**उम्मीदवार दस्तावेज़ (Ummidvaar Dastaavez)**  
-Built for transparent, standardized, and inclusive documentation.  
-Professional design system for government and civic applications.
-
----
-
-## Credits
-
-* **Technology:** HTML5, CSS3, JavaScript (ES6+)
-* **License:** MIT (code) + CC BY-NC-SA (content)
-
----
-
-## Version History
-
-* **v1.0.0** (2025) - Initial release with core functionality
-  * CSV upload and validation
-  * Professional PDF generation
-  * Mandatory privacy masking
-  * Professional design system implementation
+* v1.0.0 (2025): CSV upload, preview, PDF through the print dialogue and masking.

@@ -142,6 +142,78 @@ check("no unescaped record fields in generated markup", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Reading and masking. The part of the script between core:start and core:end
+// touches no page, so it runs here.
+
+const core = (html.match(/\/\* core:start[\s\S]*?\*\/([\s\S]*?)\/\* core:end \*\//) || [])[1];
+check("the CSV reader is between its markers", () => assert(core, "core:start or core:end is missing"));
+const { readRecords, templateCSV } = core ? new Function(core + "; return { readRecords, templateCSV };")() : {};
+const csvOf = (...rows) => [HEADERS.join(","), ...rows].join("\n");
+const good = (over = {}) => HEADERS.map((h) => `"${over[h] ?? ({ preference: "1", name: "A", age: "40", phone: "0000000001", email: "a@example.com", criminal_record: "None" })[h] ?? "x"}"`).join(",");
+
+check("the shipped samples read with every row kept", () => {
+  for (const f of ["candidate_template.csv", "sample_candidate_data.csv"]) {
+    const r = readRecords(read(f));
+    assert(!r.error && r.records.length > 0 && r.held.length === 0, `${f}: ${r.error || r.held.join(" ")}`);
+  }
+  assert(read("candidate_template.csv") === templateCSV, "candidate_template.csv differs from the template the page offers");
+});
+
+check("the shipped samples hold no number that could be dialled", () => {
+  for (const f of ["candidate_template.csv", "sample_candidate_data.csv", "index.html"]) {
+    const src = f === "index.html" ? core : read(f);
+    const hit = src.match(/(?<!\d)[1-9]\d{9}(?!\d)/);
+    assert(!hit, `${f} holds a ten-digit number that does not start with 0. Samples must be invented.`);
+  }
+});
+
+check("a row with a value too many or too few is left out and named", () => {
+  const r = readRecords(csvOf(good(), good().replace('"40"', '"40",9876543210'), "", '2,"B"'));
+  assert(r.records.length === 1 && r.held.length === 2, `kept ${r.records.length}, left out ${r.held.length}`);
+  assert(/^Row 3 has 19 values/.test(r.held[0]) && /^Row 5 has 2 values/.test(r.held[1]), r.held.join(" | "));
+});
+
+check("phone numbers and email addresses are masked in every column", () => {
+  for (const h of HEADERS.filter((x) => x !== "phone" && x !== "email")) {
+    for (const [secret, shown] of [["9876543210", "******3210"], ["+91 98765 43210", "******3210"], ["98765-43210", "******3210"],
+      ["\u096F\u096E\u096D\u096C\u096B\u096A\u0969\u0968\u0967\u0966", "******3210"], ["asha.k@example.com", "a***@example.com"]]) {
+      const v = readRecords(csvOf(good({ [h]: `see ${secret} now` }))).records[0][h];
+      assert(v === `see ${shown} now`, `${h}: ${secret} came out as "${v}"`);
+    }
+  }
+  const r = readRecords(csvOf(good({ phone: "+91 98765 43210", email: "asha@example.com" }))).records[0];
+  assert(r.phone === "******3210" && r.email === "a***@example.com", `${r.phone} ${r.email}`);
+  assert(readRecords(csvOf(good({ phone: "1234" }))).records[0].phone === "******", "a four-digit number is shown whole");
+  assert(readRecords(csvOf(good({ positions_held: "President (1998-2007); 2010 to 2015" }))).records[0].positions_held
+    === "President (1998-2007); 2010 to 2015", "years are masked as if they were a phone number");
+});
+
+check("a bad value is named with its row", () => {
+  const notes = readRecords(csvOf(good(), good({ name: "", age: "4O", phone: "98765", email: "a.example.com", criminal_record: "", preference: "1" }))).notes.join(" ");
+  for (const part of ["name is blank", "age is not", "10 digits", "email address is not complete", '"Not stated"', "same as in row 2"])
+    assert(notes.includes(part), `no message about: ${part}`);
+  assert(!/Row 2:/.test(notes), "the good row was reported");
+});
+
+check("a file that cannot be read says why", () => {
+  const e = (s) => readRecords(s).error;
+  assert(/row 2 is never closed/.test(e(csvOf('1,"A'))), "unclosed quotation mark");
+  assert(/UTF-8/.test(e(csvOf(good({ name: "\uFFFD" })))), "wrong encoding");
+  assert(/missing these columns: name\./.test(e(csvOf(good()).replace("name,", "nam,"))), "missing column");
+  assert(/no candidate rows/.test(e(HEADERS.join(","))), "no rows");
+});
+
+// Safari before 16.4 cannot parse a lookbehind, and then no line of the script runs.
+check("no regular expression uses a lookbehind", () => {
+  assert(!/\(\?<[!=]/.test(html), "found (?<! or (?<=");
+});
+
+check("a blank criminal record never prints as a clean one", () => {
+  const blanks = [...html.matchAll(/r\.criminal_record\s*\|\|\s*'([^']*)'/g)].map((m) => m[1]);
+  assert(blanks.length === 2 && blanks.every((b) => b === "Not stated"), `prints: ${blanks.join(", ")}`);
+});
+
+// ---------------------------------------------------------------------------
 // Deployment config must point at things that exist.
 
 check("netlify.toml redirects resolve to real functions", () => {
